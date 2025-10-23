@@ -9,18 +9,9 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
 	"github.com/misterfancybg/go-micros-market/services/user-service/internal/domain"
+	"github.com/misterfancybg/go-micros-market/services/user-service/internal/middleware"
 	"github.com/misterfancybg/go-micros-market/services/user-service/internal/service"
 	"github.com/misterfancybg/go-micros-market/services/user-service/pkg/response"
-	apperrors "github.com/misterfancybg/go-micros-market/shared/pkg/errors"
-)
-
-// UserContextKey is the context key for user ID
-// Learning: Type-safe context keys prevent collisions
-type UserContextKey string
-
-const (
-	// UserIDKey is the context key for authenticated user ID
-	UserIDKey UserContextKey = "user_id"
 )
 
 // UserHandler handles user-related HTTP requests
@@ -45,10 +36,10 @@ func NewUserHandler(userService service.UserService) *UserHandler {
 // Headers: Authorization: Bearer <token>
 // Response: 200 OK with user data
 func (h *UserHandler) GetProfile(w http.ResponseWriter, r *http.Request) {
-	// Learning: Extract user ID from context (set by auth middleware)
-	userID, ok := r.Context().Value(UserIDKey).(uuid.UUID)
-	if !ok {
-		response.Unauthorized(w, "User ID not found in context")
+	// Learning: Extract user ID from context using helper function
+	userID, err := middleware.GetUserID(r.Context())
+	if err != nil {
+		response.Error(w, err)
 		return
 	}
 	
@@ -71,16 +62,16 @@ func (h *UserHandler) GetProfile(w http.ResponseWriter, r *http.Request) {
 // Request Body: UpdateProfileRequest JSON
 // Response: 200 OK with updated user data
 func (h *UserHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
-	// Extract user ID from context
-	userID, ok := r.Context().Value(UserIDKey).(uuid.UUID)
-	if !ok {
-		response.Unauthorized(w, "User ID not found in context")
+	// Extract user ID from context using helper function
+	userID, err := middleware.GetUserID(r.Context())
+	if err != nil {
+		response.Error(w, err)
 		return
 	}
 	
 	// Parse request body
 	var req domain.UpdateProfileRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if decodeErr := json.NewDecoder(r.Body).Decode(&req); decodeErr != nil {
 		response.BadRequest(w, "Invalid request body")
 		return
 	}
@@ -218,13 +209,9 @@ func (h *UserHandler) GetUserByID(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, user.ToResponse())
 }
 
-// Helper function to get user ID from context
-// Learning: Extract typed value from context safely
+// GetUserIDFromContext is deprecated - use middleware.GetUserID instead
+// Learning: Delegate to the middleware package for consistency
 func GetUserIDFromContext(ctx context.Context) (uuid.UUID, error) {
-	userID, ok := ctx.Value(UserIDKey).(uuid.UUID)
-	if !ok {
-		return uuid.Nil, apperrors.NewUnauthorizedError("user ID not found in context")
-	}
-	return userID, nil
+	return middleware.GetUserID(ctx)
 }
 

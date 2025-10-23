@@ -51,10 +51,9 @@ func (s *authServiceImpl) Login(req *domain.LoginRequest) (string, error) {
 		return "", apperrors.NewValidationError("login request cannot be nil")
 	}
 	
-	// Learning: Validate request structure
-	loginReq := &domain.User{Email: req.Email}
-	if err := loginReq.Validate(); err != nil {
-		return "", apperrors.NewValidationError("invalid email format")
+	// Learning: Basic input validation (email and password already validated by handler)
+	if req.Email == "" {
+		return "", apperrors.NewValidationError("email is required")
 	}
 	
 	if req.Password == "" {
